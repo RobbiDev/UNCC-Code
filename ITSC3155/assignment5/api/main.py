@@ -55,7 +55,7 @@ def delete_one_order(order_id: int, db: Session = Depends(get_db)):
     return orders.delete(db=db, order_id=order_id)
 
 
-# ---------- sandwiches ----------
+# sandwiches
 
 @app.post("/sandwiches/", response_model=schemas.Sandwich, tags=["Sandwiches"])
 def create_sandwich(sandwich: schemas.SandwichCreate, db: Session = Depends(get_db)):
@@ -69,20 +69,29 @@ def read_sandwiches(db: Session = Depends(get_db)):
 
 @app.get("/sandwiches/{sandwich_id}", response_model=schemas.Sandwich, tags=["Sandwiches"])
 def read_one_sandwich(sandwich_id: int, db: Session = Depends(get_db)):
-    return sandwiches.read_one(db, sandwich_id=sandwich_id)
+    sandwich = sandwiches.read_one(db, sandwich_id=sandwich_id)
+    if sandwich is None:
+        raise HTTPException(status_code=404, detail="Sandwich not found")
+    return sandwich
 
 
 @app.put("/sandwiches/{sandwich_id}", response_model=schemas.Sandwich, tags=["Sandwiches"])
 def update_one_sandwich(sandwich_id: int, sandwich: schemas.SandwichUpdate, db: Session = Depends(get_db)):
+    sandwich_db = sandwiches.read_one(db, sandwich_id=sandwich_id)
+    if sandwich_db is None:
+        raise HTTPException(status_code=404, detail="Sandwich not found")
     return sandwiches.update(db=db, sandwich=sandwich, sandwich_id=sandwich_id)
 
 
 @app.delete("/sandwiches/{sandwich_id}", tags=["Sandwiches"])
 def delete_one_sandwich(sandwich_id: int, db: Session = Depends(get_db)):
+    sandwich = sandwiches.read_one(db, sandwich_id=sandwich_id)
+    if sandwich is None:
+        raise HTTPException(status_code=404, detail="Sandwich not found")
     return sandwiches.delete(db=db, sandwich_id=sandwich_id)
 
 
-# ---------- resources ----------
+# resources
 
 @app.post("/resources/", response_model=schemas.Resource, tags=["Resources"])
 def create_resource(resource: schemas.ResourceCreate, db: Session = Depends(get_db)):
@@ -96,23 +105,37 @@ def read_resources(db: Session = Depends(get_db)):
 
 @app.get("/resources/{resource_id}", response_model=schemas.Resource, tags=["Resources"])
 def read_one_resource(resource_id: int, db: Session = Depends(get_db)):
-    return resources.read_one(db, resource_id=resource_id)
+    resource = resources.read_one(db, resource_id=resource_id)
+    if resource is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
+    return resource
 
 
 @app.put("/resources/{resource_id}", response_model=schemas.Resource, tags=["Resources"])
 def update_one_resource(resource_id: int, resource: schemas.ResourceUpdate, db: Session = Depends(get_db)):
+    resource_db = resources.read_one(db, resource_id=resource_id)
+    if resource_db is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
     return resources.update(db=db, resource=resource, resource_id=resource_id)
 
 
 @app.delete("/resources/{resource_id}", tags=["Resources"])
 def delete_one_resource(resource_id: int, db: Session = Depends(get_db)):
+    resource = resources.read_one(db, resource_id=resource_id)
+    if resource is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
     return resources.delete(db=db, resource_id=resource_id)
 
 
-# ---------- recipes ----------
+# recipes
 
 @app.post("/recipes/", response_model=schemas.Recipe, tags=["Recipes"])
 def create_recipe(recipe: schemas.RecipeCreate, db: Session = Depends(get_db)):
+    # sandwich and resource have to exist
+    if sandwiches.read_one(db, sandwich_id=recipe.sandwich_id) is None:
+        raise HTTPException(status_code=404, detail="Sandwich not found")
+    if resources.read_one(db, resource_id=recipe.resource_id) is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
     return recipes.create(db=db, recipe=recipe)
 
 
@@ -123,23 +146,43 @@ def read_recipes(db: Session = Depends(get_db)):
 
 @app.get("/recipes/{recipe_id}", response_model=schemas.Recipe, tags=["Recipes"])
 def read_one_recipe(recipe_id: int, db: Session = Depends(get_db)):
-    return recipes.read_one(db, recipe_id=recipe_id)
+    recipe = recipes.read_one(db, recipe_id=recipe_id)
+    if recipe is None:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    return recipe
 
 
 @app.put("/recipes/{recipe_id}", response_model=schemas.Recipe, tags=["Recipes"])
 def update_one_recipe(recipe_id: int, recipe: schemas.RecipeUpdate, db: Session = Depends(get_db)):
+    recipe_db = recipes.read_one(db, recipe_id=recipe_id)
+    if recipe_db is None:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    if recipe.sandwich_id is not None:
+        if sandwiches.read_one(db, sandwich_id=recipe.sandwich_id) is None:
+            raise HTTPException(status_code=404, detail="Sandwich not found")
+    if recipe.resource_id is not None:
+        if resources.read_one(db, resource_id=recipe.resource_id) is None:
+            raise HTTPException(status_code=404, detail="Resource not found")
     return recipes.update(db=db, recipe=recipe, recipe_id=recipe_id)
 
 
 @app.delete("/recipes/{recipe_id}", tags=["Recipes"])
 def delete_one_recipe(recipe_id: int, db: Session = Depends(get_db)):
+    recipe = recipes.read_one(db, recipe_id=recipe_id)
+    if recipe is None:
+        raise HTTPException(status_code=404, detail="Recipe not found")
     return recipes.delete(db=db, recipe_id=recipe_id)
 
 
-# ---------- order_details ----------
+# order details
 
 @app.post("/order_details/", response_model=schemas.OrderDetail, tags=["Order Details"])
 def create_order_detail(order_detail: schemas.OrderDetailCreate, db: Session = Depends(get_db)):
+    # order and sandwich have to exist
+    if orders.read_one(db, order_id=order_detail.order_id) is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if sandwiches.read_one(db, sandwich_id=order_detail.sandwich_id) is None:
+        raise HTTPException(status_code=404, detail="Sandwich not found")
     return order_details.create(db=db, order_detail=order_detail)
 
 
@@ -150,14 +193,29 @@ def read_order_details(db: Session = Depends(get_db)):
 
 @app.get("/order_details/{order_detail_id}", response_model=schemas.OrderDetail, tags=["Order Details"])
 def read_one_order_detail(order_detail_id: int, db: Session = Depends(get_db)):
-    return order_details.read_one(db, order_detail_id=order_detail_id)
+    order_detail = order_details.read_one(db, order_detail_id=order_detail_id)
+    if order_detail is None:
+        raise HTTPException(status_code=404, detail="Order detail not found")
+    return order_detail
 
 
 @app.put("/order_details/{order_detail_id}", response_model=schemas.OrderDetail, tags=["Order Details"])
 def update_one_order_detail(order_detail_id: int, order_detail: schemas.OrderDetailUpdate, db: Session = Depends(get_db)):
+    order_detail_db = order_details.read_one(db, order_detail_id=order_detail_id)
+    if order_detail_db is None:
+        raise HTTPException(status_code=404, detail="Order detail not found")
+    if order_detail.order_id is not None:
+        if orders.read_one(db, order_id=order_detail.order_id) is None:
+            raise HTTPException(status_code=404, detail="Order not found")
+    if order_detail.sandwich_id is not None:
+        if sandwiches.read_one(db, sandwich_id=order_detail.sandwich_id) is None:
+            raise HTTPException(status_code=404, detail="Sandwich not found")
     return order_details.update(db=db, order_detail=order_detail, order_detail_id=order_detail_id)
 
 
 @app.delete("/order_details/{order_detail_id}", tags=["Order Details"])
 def delete_one_order_detail(order_detail_id: int, db: Session = Depends(get_db)):
+    order_detail = order_details.read_one(db, order_detail_id=order_detail_id)
+    if order_detail is None:
+        raise HTTPException(status_code=404, detail="Order detail not found")
     return order_details.delete(db=db, order_detail_id=order_detail_id)
